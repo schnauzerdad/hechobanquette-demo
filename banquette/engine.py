@@ -267,6 +267,12 @@ class Engine:
         with self.db.read() as c:
             return self._row(c, "token", token)
 
+    def last_name_used(self, email):
+        """The name a guest booked under before. Only for someone who has proved the email is theirs."""
+        with self.db.read() as c:
+            row = c.execute("SELECT name FROM reservations WHERE email=? ORDER BY id DESC LIMIT 1", (email.lower(),)).fetchone()
+        return row["name"] if row else ""
+
     def options(self, token, date, party):
         """Availability for changing a reservation, ignoring the table it already holds."""
         day, party = parse_date(date), parse_party(party)

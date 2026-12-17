@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import hmac
+import html
 import io
 import json
 import re
@@ -16,12 +17,14 @@ from urllib.parse import parse_qs, urlsplit
 from . import mail
 from .config import ROOT, to_hhmm
 from .engine import Problem
+from .signin import SignIn
 
 PAGES = {
     "/": ("book.html", "text/html"), "/book": ("book.html", "text/html"),
     "/manage": ("manage.html", "text/html"), "/staff": ("staff.html", "text/html"),
     "/widget.js": ("widget.js", "text/javascript"), "/manage.js": ("manage.js", "text/javascript"),
     "/book.js": ("book.js", "text/javascript"),
+    "/signin.js": ("signin.js", "text/javascript"),
     "/staff.js": ("staff.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
     "/mural.svg": ("../examples/mural.svg", "image/svg+xml"),
 }
@@ -51,6 +54,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, address, engine, env):
         self.engine, self.env, self.limiter = engine, env, Limiter()
         self.origins = set(engine.cfg["group"]["allowed_origins"]) | {engine.public_url}
+        self.sign_in = SignIn(env, engine.public_url)
         self.staff_password = env["STAFF_PASSWORD"]
         super().__init__(address, Handler)
 
@@ -64,6 +68,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         line = re.sub(r"(/api/reservations/)[\w-]{20,}", r"\1[link]", fmt % args)
+        line = re.sub(r"(/auth/\w+/\w+)\?\S*", r"\1", line)  # one-time sign-in codes stay out of the log
         print("%s %s" % (self.log_date_time_string(), line), flush=True)
 
     def ip(self):
@@ -131,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             raise Problem(413, "too_large", "That request is too large.")
         raw = self.rfile.read(size)
+        if self.path == "/auth/apple/callback":  # posted by the guest's browser from Apple; checked by its state instead
+            return {k: v[0] for k, v in parse_qs(raw.decode("utf-8", "replace")).items()}
         origin = self.headers.get("Origin")
         own = {self.server.engine.public_url, "http://" + self.headers.get("Host", "")}
         allowed = self.server.origins | own if self.path.startswith("/api/") else own
@@ -169,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def config(self):
         cfg = self.server.engine.cfg
-        self.reply(200, {"group": cfg["group"]["name"], "restaurants": [self.public(r) for r in cfg["restaurants"]]})
+        self.reply(200, {"group": cfg["group"]["name"], "restaurants": [self.public(r) for r in cfg["restaurants"]],
+                         "sign_in": self.server.sign_in.providers})
 
     def availability(self):
         self.server.limiter.check(("read", self.ip()), 240, 60)
@@ -216,14 +224,55 @@ class Handler(BaseHTTPRequestHandler):
         self.server.engine.add_alert(self.body)
         self.reply(201, {"ok": True})
 
+    # ---- guest sign-in, in a pop-up ----
+
+    def sign_in_start(self, provider):
+        self.server.limiter.check(("sign-in", self.ip()), 20, 600)
+        origin = self.query.get("origin")
+        if origin not in self.server.origins:
+            raise Problem(403, "origin", "This website isn’t allowed to take reservations yet.")
+        where, state = self.server.sign_in.start(provider, origin)
+        self.reply(302, "", "text/plain", [("Location", where), ("Cache-Control", "no-store"), self.state_cookie(provider, state, 600)])
+
+    def state_cookie(self, provider, value, age):
+        # Apple answers with a cross-site POST, which browsers only send SameSite=None cookies with.
+        kind = "None; Secure" if provider == "apple" else "Lax" + ("; Secure" if self.server.engine.public_url.startswith("https") else "")
+        return ("Set-Cookie", "banquette_signin=%s; Path=/auth; HttpOnly; Max-Age=%d; SameSite=%s" % (value, age, kind))
+
+    def sign_in_done(self, provider):
+        self.server.limiter.check(("sign-in", self.ip()), 20, 600)
+        q = self.body if self.command == "POST" else self.query
+        wait = self.server.sign_in.take(provider, q.get("state"), self.cookie("banquette_signin"))
+        if not wait:
+            result = {"error": "That sign-in expired. Try again, or type your details instead."}
+        elif not q.get("code"):  # the guest pressed Cancel
+            result = {}
+        else:
+            try:
+                result = self.server.sign_in.finish(wait, q["code"], q.get("user"))
+                result["name"] = result["name"] or self.server.engine.last_name_used(result["email"])
+            except Problem as p:
+                result = {"error": p.message}
+        page = ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                '<title>Sign in</title><link rel="stylesheet" href="/app.css"><script src="/signin.js" defer></script>'
+                '<body class="guest" data-origin="%s" data-result="%s"><main><p>%s</p></main></body></html>') % tuple(
+            html.escape(x, quote=True) for x in (wait["origin"] if wait else "", json.dumps(result),
+                                                 result.get("error") or "You can close this window and go back to your reservation."))
+        self.reply(200, page, "text/html", [("Cache-Control", "no-store"), self.state_cookie(provider, "", 0),
+                                            ("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")])
+
     # ---- staff API ----
 
-    def session_hash(self):
+    def cookie(self, name):
         try:
-            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("banquette_staff")
+            found = SimpleCookie(self.headers.get("Cookie", "")).get(name)
         except CookieError:
-            cookie = None
-        return hashlib.sha256(cookie.value.encode()).hexdigest() if cookie else ""
+            found = None
+        return found.value if found else ""
+
+    def session_hash(self):
+        value = self.cookie("banquette_staff")
+        return hashlib.sha256(value.encode()).hexdigest() if value else ""
 
     def require_staff(self):
         with self.server.engine.db.read() as c:
@@ -311,6 +360,9 @@ ROUTES = [
     ("POST", "/api/reservations/" + T + "/change", Handler.change),
     ("POST", "/api/reservations/" + T + "/cancel", Handler.cancel),
     ("POST", "/api/alerts", Handler.alert),
+    ("GET", "/auth/(google|apple)/start", Handler.sign_in_start),
+    ("GET", "/auth/(google)/callback", Handler.sign_in_done),
+    ("POST", "/auth/(apple)/callback", Handler.sign_in_done),
     ("POST", "/staff/api/login", Handler.login),
     ("POST", "/staff/api/logout", Handler.logout),
     ("GET", "/staff/api/day", Handler.staff_day),

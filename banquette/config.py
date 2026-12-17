@@ -89,7 +89,8 @@ def load_env(path=None, create=True):
             f.write("\n# Created on first run. Change it to anything you like.\nSTAFF_PASSWORD=%s\n"
                     % values["STAFF_PASSWORD"])
     for k in ("STAFF_PASSWORD", "PUBLIC_URL", "PORT", "HOST", "TRUST_PROXY", "SMTP_HOST", "SMTP_PORT",
-              "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM"):
+              "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET",
+              "APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_KEY_FILE"):
         if os.environ.get(k):
             values[k] = os.environ[k]
     return values
