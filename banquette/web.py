@@ -23,6 +23,7 @@ PAGES = {
     "/widget.js": ("widget.js", "text/javascript"), "/manage.js": ("manage.js", "text/javascript"),
     "/book.js": ("book.js", "text/javascript"),
     "/staff.js": ("staff.js", "text/javascript"), "/app.css": ("app.css", "text/css"),
+    "/mural.svg": ("../examples/mural.svg", "image/svg+xml"),
 }
 SESSION_SECONDS = 14 * 3600
 
