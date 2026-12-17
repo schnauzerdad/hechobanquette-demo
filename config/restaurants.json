@@ -1,0 +1,166 @@
+{
+  "group": {
+    "name": "Hecho Restaurants",
+    "allowed_origins": ["http://localhost:4311", "http://127.0.0.1:4311"]
+  },
+  "restaurants": [
+    {
+      "id": "dullboy",
+      "name": "Dullboy",
+      "description": "Cocktail bar and restaurant",
+      "address": "364 Grove Street, Jersey City, NJ 07302",
+      "phone": "(201) 795-1628",
+      "color": "#D9B25A",
+      "timezone": "America/New_York",
+      "slot_minutes": 15,
+      "booking_window_days": 30,
+      "min_notice_minutes": 30,
+      "max_party_online": 4,
+      "max_covers_per_slot": 12,
+      "turn_minutes": { "2": 75, "4": 90, "20": 120 },
+      "policy": "If your plans change, please use the link in your confirmation email to change or cancel.",
+      "hours": {
+        "mon": [],
+        "tue": [
+          { "name": "Dinner", "first": "16:00", "last": "21:15" }
+        ],
+        "wed": [
+          { "name": "Dinner", "first": "16:00", "last": "21:15" }
+        ],
+        "thu": [
+          { "name": "Lunch and dinner", "first": "11:30", "last": "22:15" }
+        ],
+        "fri": [
+          { "name": "Lunch and dinner", "first": "11:30", "last": "22:15" }
+        ],
+        "sat": [
+          { "name": "Lunch and dinner", "first": "11:30", "last": "22:15" }
+        ],
+        "sun": [
+          { "name": "Lunch and dinner", "first": "11:30", "last": "21:15" }
+        ]
+      },
+      "tables": [
+        { "id": "1", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "2", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "3", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "4", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "5", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "P1", "area": "Backyard", "min": 1, "max": 2 },
+        { "id": "P2", "area": "Backyard", "min": 2, "max": 4 }
+      ],
+      "combinations": [
+        ["4", "5"]
+      ]
+    },
+    {
+      "id": "orale-jersey-city",
+      "name": "Orale Jersey City",
+      "description": "Mexican kitchen and bar",
+      "address": "341 Grove Street, Jersey City, NJ 07302",
+      "phone": "(201) 333-0001",
+      "color": "#F3E461",
+      "timezone": "America/New_York",
+      "slot_minutes": 15,
+      "booking_window_days": 60,
+      "min_notice_minutes": 60,
+      "max_party_online": 8,
+      "max_covers_per_slot": 14,
+      "turn_minutes": { "2": 90, "4": 120, "20": 150 },
+      "policy": "If your plans change, please use the link in your confirmation email to change or cancel.",
+      "hours": {
+        "mon": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "tue": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "wed": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "thu": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "fri": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "sat": [
+          { "name": "Brunch", "first": "12:00", "last": "14:45" },
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "sun": [
+          { "name": "Brunch", "first": "12:00", "last": "14:45" },
+          { "name": "Dinner", "first": "15:00", "last": "20:15" }
+        ]
+      },
+      "tables": [
+        { "id": "1", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "2", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "3", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "4", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "5", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "6", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "7", "area": "Dining room", "min": 4, "max": 6 },
+        { "id": "B1", "area": "Bar", "min": 1, "max": 2 },
+        { "id": "B2", "area": "Bar", "min": 1, "max": 2 }
+      ],
+      "combinations": [
+        ["4", "5"],
+        ["5", "6"]
+      ]
+    },
+    {
+      "id": "orale-morristown",
+      "name": "Orale Morristown",
+      "description": "Mexican kitchen and bar",
+      "address": "56 South Street, Morristown, NJ 07960",
+      "phone": "(973) 998-8061",
+      "color": "#73D3B6",
+      "timezone": "America/New_York",
+      "slot_minutes": 15,
+      "booking_window_days": 60,
+      "min_notice_minutes": 60,
+      "max_party_online": 10,
+      "max_covers_per_slot": 18,
+      "turn_minutes": { "2": 105, "4": 120, "20": 165 },
+      "policy": "If your plans change, please use the link in your confirmation email to change or cancel.",
+      "hours": {
+        "mon": [],
+        "tue": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "wed": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "thu": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "fri": [
+          { "name": "Dinner", "first": "15:00", "last": "21:15" }
+        ],
+        "sat": [
+          { "name": "Lunch and dinner", "first": "12:00", "last": "21:15" }
+        ],
+        "sun": [
+          { "name": "Lunch and dinner", "first": "12:00", "last": "19:15" }
+        ]
+      },
+      "tables": [
+        { "id": "10", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "11", "area": "Dining room", "min": 1, "max": 2 },
+        { "id": "12", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "13", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "14", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "15", "area": "Dining room", "min": 2, "max": 4 },
+        { "id": "20", "area": "Booths", "min": 2, "max": 5 },
+        { "id": "21", "area": "Booths", "min": 2, "max": 5 },
+        { "id": "22", "area": "Booths", "min": 4, "max": 6 }
+      ],
+      "combinations": [
+        ["12", "13"],
+        ["14", "15"],
+        ["21", "22"]
+      ]
+    }
+  ]
+}
