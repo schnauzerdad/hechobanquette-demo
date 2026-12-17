@@ -133,7 +133,7 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
     paint() {
       const accent = this.getAttribute("accent"), radius = parseInt(this.getAttribute("radius"), 10);
       const only = this.list?.length === 1 ? this.list[0].color : null;
-      const color = validColor(accent) ? accent : only || "#25246B";
+      const color = validColor(accent) ? accent : only || this.hue || "#25246B"; // hue: the restaurant being booked
       const s = this.wrap.style;
       s.setProperty("--accent", color); s.setProperty("--on", textOn(color));
       s.setProperty("--r", (radius >= 0 && radius <= 40 ? radius : 6) + "px");
@@ -198,6 +198,8 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
 
     show(step, ...nodes) {
       this.step = step;
+      if (step === "find") this.hue = null;
+      this.paint();
       this.body.replaceChildren(...nodes.filter(Boolean));
     }
     focusTitle() { const t = this.body.querySelector("h2"); if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest" }); } }
@@ -320,6 +322,7 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
 
     details() {
       const { r, s } = this.pick, q = this.q;
+      this.hue = r.color;
       const back = () => { this.remember(form); this.find(); };
       const button = h("button", { class: "go", type: "submit" }, "Reserve table");
       const form = h("form", { class: "form", novalidate: true, onsubmit: async (ev) => {
@@ -369,6 +372,7 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
     // ---- table alerts
 
     alertForm(r) {
+      this.hue = r.color;
       const q = this.q, d = this.data.restaurants.find((x) => x.id === r.id), ts = d.slots.map((s) => s.time);
       const opts = () => ts.map((t) => h("option", { value: t }, time(t)));
       const near = (m) => ts.reduce((a, b) => (Math.abs(mins(b) - m) < Math.abs(mins(a) - m) ? b : a));
