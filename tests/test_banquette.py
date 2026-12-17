@@ -1,12 +1,14 @@
-import http.client, json, sys, tempfile, threading, unittest
+import base64, html, http.client, json, re, subprocess, sys, tempfile, threading, time, unittest
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from banquette import config
 from banquette.db import Database
 from banquette.engine import Engine, Problem
+from banquette.signin import SignIn, claims_of
 from banquette.web import Server
 
 TZ = ZoneInfo("America/New_York")
@@ -174,7 +176,7 @@ class Rules(Base):
         self.assertNotIn("\n", self.book(name="A\nBcc: x")["name"])
 
 
-class Web(Base):
+class Site(Base):
     def setUp(self):
         super().setUp()
         self.s = Server(("127.0.0.1", 0), self.e, {"STAFF_PASSWORD": "test-only"})
@@ -195,6 +197,8 @@ class Web(Base):
         self.assertEqual(status, 200)
         return r.getheader("Set-Cookie").split(";")[0]
 
+
+class Web(Site):
     def test_guest_journey(self):
         s, b, r = self.call("POST", "/api/reservations", self.data(), Origin=SITE)
         self.assertEqual((s, r.getheader("Access-Control-Allow-Origin")), (201, SITE))
@@ -232,6 +236,101 @@ class Web(Base):
         self.assertEqual(self.call("POST", "/api/reservations", {"name": "x" * 20000})[0], 413)
         self.assertEqual(self.call("POST", "/api/reservations", self.data(website="spam"))[0], 400)
         self.assertEqual(self.call("GET", "/../config/restaurants.json")[0], 404)
+
+
+class GuestSignIn(Site):
+    """Google and Apple are played by answer(); nothing leaves this computer."""
+
+    def setUp(self):
+        super().setUp()
+        key = Path(self.dir.name) / "key.p8"
+        subprocess.run(["openssl", "ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(key)], check=True)
+        self.env = {"GOOGLE_CLIENT_ID": "g-id", "GOOGLE_CLIENT_SECRET": "g-secret", "APPLE_CLIENT_ID": "a-id",
+                    "APPLE_TEAM_ID": "TEAM", "APPLE_KEY_ID": "KEY", "APPLE_KEY_FILE": str(key)}
+        self.key, self.claims, self.sent = key, {}, None
+        self.s.sign_in = SignIn(self.env, "https://reserve.example.com", self.answer)
+
+    def answer(self, url, fields):
+        self.sent = fields
+        google = "google" in url
+        c = dict({"iss": "https://accounts.google.com" if google else "https://appleid.apple.com", "aud": "g-id" if google else "a-id",
+                  "exp": time.time() + 600, "nonce": self.nonce, "email": "Ana@example.com", "email_verified": True}, **self.claims)
+        return {"id_token": "x.%s.x" % base64.urlsafe_b64encode(json.dumps(c).encode()).decode().rstrip("=")}
+
+    def begin(self, provider="google"):
+        s, _, r = self.call("GET", "/auth/%s/start?%s" % (provider, urlencode({"origin": SITE})))
+        self.assertEqual(s, 302)
+        q = {k: v[0] for k, v in parse_qs(urlsplit(r.getheader("Location")).query).items()}
+        self.nonce = q["nonce"]
+        return q, r.getheader("Set-Cookie")
+
+    def result(self, page):
+        origin, data = re.search(r'data-origin="(.*?)" data-result="(.*?)"', page).groups()
+        return origin, json.loads(html.unescape(data))
+
+    def back(self, state, cookie, **more):
+        return self.result(self.call("GET", "/auth/google/callback?" + urlencode(dict({"state": state, "code": "c"}, **more)), Cookie=cookie.split(";")[0])[1])
+
+    def test_google(self):
+        self.claims = {"name": 'Ana "<b>" Ruiz'}
+        q, cookie = self.begin()
+        self.assertEqual((q["redirect_uri"], q["code_challenge_method"]), ("https://reserve.example.com/auth/google/callback", "S256"))
+        self.assertEqual(self.back(q["state"], cookie), (SITE, {"name": 'Ana "<b>" Ruiz', "email": "Ana@example.com"}))
+        self.assertEqual(self.sent["client_secret"], "g-secret")
+        self.assertIn("error", self.back(q["state"], cookie)[1])  # a state works once
+
+    def test_only_listed_websites_and_the_same_browser(self):
+        self.assertEqual(self.call("GET", "/auth/google/start?origin=https://evil.example")[0], 403)
+        q, cookie = self.begin()
+        origin, r = self.back(q["state"], "banquette_signin=someone-else")
+        self.assertEqual((origin, list(r)), ("", ["error"]))
+        self.assertIsNone(self.sent)
+
+    def test_bad_tokens_are_refused(self):
+        for bad in ({"aud": "other"}, {"iss": "https://evil.example"}, {"exp": 1}, {"nonce": "x"}, {"email_verified": False}, {"email": ""}):
+            self.s.limiter.hits.clear()
+            self.claims = bad
+            q, cookie = self.begin()
+            self.assertEqual(list(self.back(q["state"], cookie)[1]), ["error"], bad)
+
+    def test_cancelling_is_quiet(self):
+        q, cookie = self.begin()
+        self.assertEqual(self.back(q["state"], cookie, code="", error="access_denied"), (SITE, {}))
+
+    def apple(self, **more):
+        q, cookie = self.begin("apple")
+        self.assertIn("SameSite=None; Secure", cookie)
+        self.assertEqual(q["response_mode"], "form_post")
+        c = http.client.HTTPConnection("127.0.0.1", self.s.server_port, timeout=10)
+        c.request("POST", "/auth/apple/callback", urlencode(dict({"state": q["state"], "code": "c"}, **more)),
+                  {"Content-Type": "application/x-www-form-urlencoded", "Origin": "https://appleid.apple.com", "Cookie": cookie.split(";")[0]})
+        page = c.getresponse().read().decode(); c.close()
+        return self.result(page)[1]
+
+    def test_apple_gives_the_name_once(self):
+        self.claims = {"email_verified": "true"}
+        self.assertEqual(self.apple(user='{"name":{"firstName":"Ana","lastName":"Ruiz"}}'), {"name": "Ana Ruiz", "email": "Ana@example.com"})
+        self.assertEqual(self.apple()["name"], "")
+        self.book(name="Ana R", email="ana@example.com")
+        self.assertEqual(self.apple()["name"], "Ana R")
+
+    def test_apple_secret_is_signed(self):
+        for _ in range(20):  # short numbers inside a signature are rare, so try several
+            text, sig = self.s.sign_in.apple_secret().rsplit(".", 1)
+            raw = base64.urlsafe_b64decode(sig + "==")
+            self.assertEqual(len(raw), 64)
+            part = lambda b: (lambda n: b"\x02" + bytes([len(n)]) + n)((b"\0" if b.lstrip(b"\0")[0] > 127 else b"") + b.lstrip(b"\0"))
+            body = part(raw[:32]) + part(raw[32:])
+            f = Path(self.dir.name) / "sig"; f.write_bytes(b"\x30" + bytes([len(body)]) + body)
+            pub = Path(self.dir.name) / "pub"; subprocess.run(["openssl", "ec", "-in", str(self.key), "-pubout", "-out", str(pub)], check=True, stderr=subprocess.DEVNULL)
+            subprocess.run(["openssl", "dgst", "-sha256", "-verify", str(pub), "-signature", str(f)], input=text.encode(), check=True, stdout=subprocess.DEVNULL)
+        self.assertEqual((claims_of(text + ".")["iss"], claims_of(text + ".")["sub"]), ("TEAM", "a-id"))
+
+    def test_off_until_set_up(self):
+        self.assertEqual(SignIn({}, "https://x.example").providers, [])
+        self.assertEqual(SignIn(self.env, "http://localhost:4310").providers, ["google"])  # Apple needs https
+        with self.assertRaises(ValueError):
+            SignIn({"APPLE_CLIENT_ID": "x"}, "https://x.example")
 
 
 if __name__ == "__main__":
