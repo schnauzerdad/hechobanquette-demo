@@ -49,10 +49,12 @@ async function boot() {
 function shell() {
   const tab = (on, label, go) => h("button", { "aria-current": on ? "true" : null, onclick: go }, label);
   S.screen = h("main", { class: "screen" });
+  document.body.style.setProperty("--c", rest().color);
   app.replaceChildren(h("header", { class: "staffbar" },
     h("nav", { "aria-label": "Restaurants" }, S.cfg.restaurants.map((r) => tab(S.view === "floor" && r.id === S.rid, r.name, () => { S.rid = r.id; S.view = "floor"; shell(); refresh(); }))),
     h("nav", { class: "views", "aria-label": "Tools" }, [["closures", "Closures"], ["messages", "Messages"], ["website", "Add to website"]].map(([v, l]) => tab(S.view === v, l, () => { S.view = v; shell(); draw(); })),
       h("button", { onclick: async () => { try { await api("/staff/api/logout", {}); } catch {} login(); } }, "Sign out"))), S.screen);
+  document.querySelectorAll(".staffbar [aria-current]").forEach((b) => { b.parentNode.scrollLeft = b.offsetLeft - 40; }); // phones: keep the current tab in view
 }
 
 let ticket = 0;
