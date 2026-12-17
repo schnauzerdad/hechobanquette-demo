@@ -184,7 +184,7 @@
   };
   function answer(method, path, q, b) {
     let m; const is = (verb, re) => method === verb && (m = path.match(re));
-    if (is("GET", /^\/api\/config$/)) return { group: CFG.group.name, restaurants: CFG.restaurants.map(pub) };
+    if (is("GET", /^\/api\/config$/)) return { group: CFG.group.name, restaurants: CFG.restaurants.map(pub), sign_in: ["google", "apple"] };
     if (is("GET", /^\/api\/availability$/)) { const d = getDate(q.get("date")), p = getParty(q.get("party")); return { date: d, party: p, restaurants: (q.get("restaurant") ? [getR(q.get("restaurant"))] : CFG.restaurants).map((r) => day(r, d, p)) }; }
     if (is("POST", /^\/api\/reservations$/)) return view(book(b, false, "web"));
     if (is("GET", /^\/api\/reservations\/(\w{20,})$/)) return view(find("token", m[1]));
@@ -216,6 +216,10 @@
     catch (e) { if (!(e instanceof Problem)) throw e; status = e.status; out = { error: e.code, message: e.message }; }
     return new Response(JSON.stringify(out), { status, headers: { "Content-Type": "application/json" } });
   };
+
+  // Google and Apple are never contacted here: the buttons fill in an invented guest and say so.
+  window.BANQUETTE_SIGN_IN = async (provider) => ({ name: "Sample Guest", email: `${provider}.guest@example.com`,
+    note: `Demo: this didn’t sign you in to ${provider === "google" ? "Google" : "Apple"}. It filled in a made-up guest to show how it works.` });
 
   // ---- links that the real server would answer
   const download = (name, type, text) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };

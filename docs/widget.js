@@ -53,6 +53,13 @@ input[aria-invalid=true]{border-color:var(--bad);border-width:2px}
 .summary strong{display:block;font-size:1.12em}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 .form .wide{grid-column:1/-1}
+.signin{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.signin button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:8px 16px;border:1px solid #747775;border-radius:var(--r);background:#fff;color:#1f1f1f;font-weight:500}
+.signin button:hover{background:#ececec}
+.signin svg{width:20px;height:20px;flex:none}
+.or{display:flex;align-items:center;gap:14px;margin-top:16px;font-size:.88em}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.filled{padding:12px 16px;border-radius:var(--r);background:var(--soft)}
 .err{color:var(--bad);font-weight:600}
 .err:empty{display:none}
 .trap{position:absolute;left:-9999px}
@@ -97,6 +104,35 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
     const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
     return .2126 * r + .7152 * g + .0722 * b > .179 ? "#000" : "#fff";
   };
+
+  // ---- optional sign-in, which only fills in a name and email
+  const svg = (box, ...paths) => {
+    const make = (tag, at) => { const el = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in at) el.setAttribute(k, at[k]); return el; };
+    const el = make("svg", { viewBox: box, "aria-hidden": "true" }); el.append(...paths.map(([d, fill]) => make("path", { d, fill }))); return el;
+  };
+  const SIGN_IN = {
+    google: ["Google", () => svg("0 0 48 48",
+      ["M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z", "#EA4335"],
+      ["M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z", "#4285F4"],
+      ["M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z", "#FBBC05"],
+      ["M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z", "#34A853"])],
+    apple: ["Apple", () => svg("0 0 24 24",
+      ["M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701", "#000"])],
+  };
+  let stopWaiting = () => {};
+  function signInWindow(provider) {
+    stopWaiting();
+    const x = Math.max(0, screenX + (outerWidth - 500) / 2), y = Math.max(0, screenY + (outerHeight - 650) / 2);
+    const win = open(`${HOST}/auth/${provider}/start?origin=${encodeURIComponent(location.origin)}`, "banquette-sign-in", `popup,width=500,height=650,left=${x},top=${y}`);
+    if (!win) return Promise.reject(new Error("Your browser blocked the sign-in window. Allow pop-ups and try again, or type your details."));
+    return new Promise((resolve, reject) => {
+      const hear = (e) => {
+        if (e.origin !== HOST || e.source !== win || e.data?.type !== "banquette-sign-in") return;
+        stopWaiting(); if (e.data.error) reject(new Error(e.data.error)); else resolve(e.data);
+      };
+      addEventListener("message", hear); stopWaiting = () => removeEventListener("message", hear);
+    });
+  }
 
   async function api(path, body) {
     let res, data;
@@ -320,6 +356,29 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
     }
     remember(form) { this.guest = Object.fromEntries(["name", "email", "phone", "notes"].filter((k) => form.elements[k]).map((k) => [k, form.elements[k].value])); }
 
+    signIn(form) {
+      const ways = (this.cfg.sign_in || []).filter((p) => SIGN_IN[p]); if (!ways.length) return null;
+      const box = h("div", { class: "wide" });
+      const buttons = () => box.replaceChildren(
+        h("div", { class: "signin" }, ways.map((p) => h("button", { type: "button", onclick: () => go(p) }, SIGN_IN[p][1](), `Continue with ${SIGN_IN[p][0]}`))),
+        h("p", { class: "or" }, "or type your details"));
+      const filled = () => box.replaceChildren(h("p", { class: "filled", role: "status" }, this.signed));
+      const go = async (p) => {
+        const err = form().querySelector(".err"), el = form().elements; err.textContent = "";
+        if (this.hasAttribute("preview")) { err.textContent = "This is a preview, so sign-in is off."; return; }
+        try {
+          const who = await (window.BANQUETTE_SIGN_IN || signInWindow)(p);
+          if (!who.email || !box.isConnected) return; // cancelled, or the guest moved on
+          if (who.name) el.name.value = who.name;
+          el.email.value = who.email; [el.name, el.email].forEach((x) => x.removeAttribute("aria-invalid"));
+          this.signed = who.note || `Your details are filled in from ${SIGN_IN[p][0]}. Check them${el.phone.value ? "" : " and add your phone number"} to finish.`;
+          filled(); (el.name.value ? el.phone : el.name).focus();
+        } catch (e) { err.textContent = e.message; }
+      };
+      if (this.signed && this.guest?.email) filled(); else buttons();
+      return box;
+    }
+
     details() {
       const { r, s } = this.pick, q = this.q;
       this.hue = r.color;
@@ -339,6 +398,7 @@ dialog::backdrop{background:rgba(20,20,35,.6)}
           button.disabled = false; button.textContent = "Reserve table"; this.fail(form, e);
         }
       } },
+        this.signIn(() => form),
         this.field("name", "Full name", { autocomplete: "name", maxlength: 80 }, "wide"),
         this.field("email", "Email", { type: "email", autocomplete: "email", maxlength: 200 }),
         this.field("phone", "Phone", { type: "tel", autocomplete: "tel", maxlength: 30 }),
