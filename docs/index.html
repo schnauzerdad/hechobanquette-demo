@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="banner.css"><title>Demo: Hecho Restaurants</title>
+<!-- A stand-in for the group's existing website. Only the lines marked BOOKING belong to the booking form. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Knewave&family=Tenor+Sans&display=swap">
+<style>
+:root{--yellow:#F3E461;--letter:Knewave,"Marker Felt","Segoe Print",cursive}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 "Tenor Sans",Optima,Candara,sans-serif;color:#fff;background:#000;font-synthesis:none}
+h1,h2,h3,.mark{font-family:var(--letter);font-weight:400;text-transform:uppercase;letter-spacing:.06em;line-height:1.15;margin:0}
+a{color:inherit}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 28px;padding:18px 5vw}
+.mark{font-size:1.7rem;color:var(--yellow);transform:rotate(-3deg)}
+nav{display:flex;gap:28px}
+nav a{text-decoration:none;padding:8px 0}nav a:hover{color:var(--yellow)}
+.wall{background:linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,.5)),url(mural.svg) center/cover;padding:42px 5vw 64px;text-align:center}
+.wall h1{font-size:clamp(2rem,4.3vw,3.7rem);max-width:24ch;margin:0 auto 34px;text-shadow:0 3px 0 #000,0 0 26px rgba(0,0,0,.85);text-wrap:balance}
+/* Marquee bulbs: a dotted line of round lights just inside the panel */
+.marquee{max-width:1080px;margin:0 auto;background:#000;padding:16px;text-align:left}
+.marquee>div{border:9px dotted var(--yellow);padding:34px 36px 26px}
+.marquee h2{font-size:1.9rem;text-align:center;margin-bottom:26px}
+table-booking{--booking-heading-font:var(--letter);--booking-heading-weight:400;--booking-heading-spacing:.04em;--booking-heading-case:uppercase} /* BOOKING */
+.places{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:34px;max-width:1080px;margin:0 auto;padding:76px 5vw 84px}
+.places article{background:#fff;color:#000;border:3px solid var(--c);outline:2px solid var(--c);outline-offset:5px;padding:30px 24px 26px;text-align:center}
+.places h3{font-size:1.45rem;margin-bottom:10px}
+.places p{margin:0 0 18px}
+.places a{display:inline-block;background:var(--c);color:#000;text-decoration:none;padding:11px 22px}
+.places a:hover{background:#000;color:#fff}
+a:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 3px #000}
+footer{background:var(--yellow);color:#000;padding:24px 5vw;text-align:center}
+@media(max-width:720px){header{justify-content:center}.wall{padding:40px 12px 44px}.wall h1{margin-bottom:30px}.marquee{padding:9px}.marquee>div{border-width:7px;padding:24px 12px 14px}.marquee h2{font-size:1.5rem}}
+</style>
+<script src="config.js" defer></script><script src="backend.js" defer></script><script src="widget.js" defer></script><!-- BOOKING -->
+</head><body><div class="demo-banner"><p><strong>Demo only.</strong> No table is reserved and no email is sent. What you type stays in this browser.</p>
+<a href="./">Sample website</a><a href="staff.html">Staff dashboard</a><button type="button" id="demo-reset">Reset demo</button></div>
+<header><div class="mark">Hecho Restaurants</div><nav><a href="#places">Locations</a><a href="#reserve">Reserve a table</a></nav></header>
+<section class="wall">
+<h1>Tacos, cocktails and a table with your name on it</h1>
+<div class="marquee" id="reserve"><div><h2>Pick your place and time</h2>
+<table-booking theme="dark" radius="0"></table-booking><!-- BOOKING -->
+</div></div>
+</section>
+<section class="places" id="places">
+<article style="--c:#D9B25A"><h3>Dullboy</h3><p>Cocktail bar and restaurant<br>364 Grove Street<br>Jersey City, NJ 07302</p><a href="#reserve">Reserve a table</a></article>
+<article style="--c:#F3E461"><h3>Orale Jersey City</h3><p>Mexican kitchen and bar<br>341 Grove Street<br>Jersey City, NJ 07302</p><a href="#reserve">Reserve a table</a></article>
+<article style="--c:#73D3B6"><h3>Orale Morristown</h3><p>Mexican kitchen and bar<br>56 South Street<br>Morristown, NJ 07960</p><a href="#reserve">Reserve a table</a></article>
+</section>
+<footer>Sample website for trying the booking form</footer>
+</body></html>
