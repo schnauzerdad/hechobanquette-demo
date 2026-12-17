@@ -39,6 +39,7 @@ def main():
     worker.start()
     print("Booking page       %s/book" % engine.public_url)
     print("Staff dashboard    %s/staff  (password is STAFF_PASSWORD in .env)" % engine.public_url)
+    print("Guest sign-in      %s" % (", ".join(server.sign_in.providers) or "off: see Sign in with Google or Apple in README.md"))
     if not worker.ready:
         print("Guest email        off" + ("" if args.demo else ": set SMTP_HOST and MAIL_FROM in .env to send it"), flush=True)
     try:

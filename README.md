@@ -68,6 +68,20 @@ Edit `config/restaurants.json`, then restart. The server refuses to start and sa
 
 One-off closures are set in the dashboard.
 
+## Sign in with Google or Apple
+
+Guests can press **Continue with Google** or **Continue with Apple** (the account they use for iCloud) to fill in their name and email. It's optional, and phone is still typed. The server reads the name and confirmed email once and stores no password, token or account. Each button appears once its settings are in `.env` and the server has restarted.
+
+**Google:** in the [Google Cloud console](https://console.cloud.google.com/), set up the OAuth consent screen with the scopes `openid`, `email` and `profile`, then create an OAuth client of type *Web application*.
+- Redirect address: `https://reserve.example.com/auth/google/callback`. To try it locally, also add `http://localhost:4310/auth/google/callback`.
+- Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Apple:** needs a paid Apple Developer membership and a public https address. In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources), create an App ID with Sign in with Apple, a Services ID, and a Sign in with Apple key.
+- Return address on the Services ID: `https://reserve.example.com/auth/apple/callback`.
+- Set `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_KEY_FILE` (the downloaded `.p8` file). Keep that file in `data/`, readable by the server, and never commit it.
+- Guests may hide their email. Register the `MAIL_FROM` address with Apple's private email relay, or confirmations to those guests won't arrive.
+- Apple shares a guest's name only the first time. After that the form uses the name from their last reservation.
+
 ## Go live
 
 1. Put the server behind HTTPS, for example with Caddy or your host's proxy. A `Dockerfile` is included. Keep `/app/data` on a permanent volume.
