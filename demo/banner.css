@@ -1,0 +1,4 @@
+.demo-banner{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center;padding:8px 20px;background:#F3E461;color:#000;font:15px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif}
+.demo-banner p{margin:0;flex:1 1 420px}
+.demo-banner a,.demo-banner button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;min-height:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(max-width:720px){.demo-banner{padding:6px 14px;font-size:13px;gap:0 18px}.demo-banner p{flex-basis:100%}.demo-banner a,.demo-banner button{padding:4px 0}}
